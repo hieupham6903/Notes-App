@@ -1,36 +1,70 @@
 import PropTypes from "prop-types";
-import { useMemo, useState } from "react";
-import useLocalStorage from "../hooks/useLocalStorage";
-import { createNote } from "../utils/note";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import NotesContext from "./NotesContextContext";
+import {
+  getNotes,
+  createNoteRequest,
+  updateNoteRequest,
+  deleteNoteRequest,
+} from "../services/notesService";
 
 function NotesProvider({ children }) {
-  const [notes, setNotes] = useLocalStorage("notes", []);
+  const [notes, setNotes] = useState([]);
   const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
-  const addOrUpdateNote = (note) => {
-    setNotes((prev) => {
-      const exists = prev.find((n) => n.id === note.id);
-      if (exists) {
-        return prev.map((n) =>
-          n.id === note.id ? createNote({ ...exists, ...note }) : n
+  const sortByPinned = (items) =>
+    [...items].sort((a, b) => Number(b.pinned) - Number(a.pinned));
+
+  const loadNotes = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await getNotes();
+      setNotes(sortByPinned(data));
+      setError(null);
+    } catch (err) {
+      setError(err?.message ?? "Không thể tải ghi chú");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadNotes();
+  }, [loadNotes]);
+
+  const addOrUpdateNote = async (note) => {
+    try {
+      if (note.id) {
+        const updated = await updateNoteRequest(note.id, note);
+        setNotes((prev) =>
+          sortByPinned(prev.map((n) => (n.id === updated.id ? updated : n)))
         );
+      } else {
+        const created = await createNoteRequest(note);
+        setNotes((prev) => sortByPinned([created, ...prev]));
       }
-      const newNote = createNote(note);
-      return [newNote, ...prev];
-    });
+    } catch (err) {
+      setError(err?.message ?? "Không thể lưu ghi chú");
+      throw err;
+    }
   };
 
-  const deleteNote = (id) => {
-    setNotes((prev) => prev.filter((n) => n.id !== id));
+  const deleteNote = async (id) => {
+    try {
+      await deleteNoteRequest(id);
+      setNotes((prev) => prev.filter((n) => n.id !== id));
+    } catch (err) {
+      setError(err?.message ?? "Không thể xóa ghi chú");
+      throw err;
+    }
   };
 
-  const togglePin = (id) => {
-    setNotes((prev) =>
-      prev
-        .map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n))
-        .sort((a, b) => Number(b.pinned) - Number(a.pinned))
-    );
+  const togglePin = async (id) => {
+    const target = notes.find((n) => n.id === id);
+    if (!target) return;
+    await addOrUpdateNote({ ...target, pinned: !target.pinned });
   };
 
   const filteredNotes = useMemo(() => {
@@ -52,11 +86,18 @@ function NotesProvider({ children }) {
     togglePin,
     search,
     setSearch,
+    loading,
+    error,
+    refresh: loadNotes,
   };
 
   return (
     <NotesContext.Provider value={value}>{children}</NotesContext.Provider>
   );
 }
+
+NotesProvider.propTypes = {
+  children: PropTypes.node.isRequired,
+};
 
 export { NotesProvider };

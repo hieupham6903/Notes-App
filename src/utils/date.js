@@ -1,6 +1,6 @@
-export function formatToday() {
-  const now = new Date();
-  return now.toLocaleDateString("vi-VN", {
+export function formatDisplayDate(inputDate) {
+  const date = inputDate ? new Date(inputDate) : new Date();
+  return date.toLocaleDateString("vi-VN", {
     day: "2-digit",
     month: "short",
     year: "numeric",

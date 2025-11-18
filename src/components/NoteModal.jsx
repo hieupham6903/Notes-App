@@ -1,5 +1,5 @@
 import PropTypes from "prop-types";
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 
 const emptyNote = {
   title: "",
@@ -11,15 +11,18 @@ function NoteModal({ show, onClose, onSave, initialNote }) {
   const [form, setForm] = useState(emptyNote);
 
   useEffect(() => {
-    if (initialNote) {
-      setForm({
-        title: initialNote.title,
-        content: initialNote.content,
-        tags: initialNote.tags?.join(" ") ?? "",
-      });
-    } else {
-      setForm(emptyNote);
-    }
+    if (!show) return;
+    startTransition(() => {
+      if (initialNote) {
+        setForm({
+          title: initialNote.title,
+          content: initialNote.content,
+          tags: initialNote.tags?.join(" ") ?? "",
+        });
+      } else {
+        setForm(emptyNote);
+      }
+    });
   }, [initialNote, show]);
 
   if (!show) return null;
@@ -29,7 +32,7 @@ function NoteModal({ show, onClose, onSave, initialNote }) {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (form.title.trim() === "" || form.title.trim() === null) {
       alert("Title is required");
@@ -49,13 +52,18 @@ function NoteModal({ show, onClose, onSave, initialNote }) {
       .map((t) => t.trim())
       .filter(Boolean);
 
-    onSave({
-      ...initialNote,
-      title: form.title.trim(),
-      content: form.content.trim(),
-      tags,
-    });
-    onClose();
+    try {
+      await onSave({
+        ...initialNote,
+        title: form.title.trim(),
+        content: form.content.trim(),
+        tags,
+      });
+      onClose();
+    } catch (err) {
+      alert("Không thể lưu ghi chú, vui lòng thử lại!");
+      console.error(err);
+    }
   };
 
   return (
@@ -145,5 +153,21 @@ function NoteModal({ show, onClose, onSave, initialNote }) {
     </div>
   );
 }
+
+NoteModal.propTypes = {
+  show: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
+  onSave: PropTypes.func.isRequired,
+  initialNote: PropTypes.shape({
+    id: PropTypes.string,
+    title: PropTypes.string,
+    content: PropTypes.string,
+    tags: PropTypes.arrayOf(PropTypes.string),
+  }),
+};
+
+NoteModal.defaultProps = {
+  initialNote: null,
+};
 
 export default NoteModal;
