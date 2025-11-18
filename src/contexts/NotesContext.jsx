@@ -96,8 +96,5 @@ function NotesProvider({ children }) {
   );
 }
 
-NotesProvider.propTypes = {
-  children: PropTypes.node.isRequired,
-};
 
 export { NotesProvider };

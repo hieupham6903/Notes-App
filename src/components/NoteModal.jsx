@@ -154,20 +154,4 @@ function NoteModal({ show, onClose, onSave, initialNote }) {
   );
 }
 
-NoteModal.propTypes = {
-  show: PropTypes.bool.isRequired,
-  onClose: PropTypes.func.isRequired,
-  onSave: PropTypes.func.isRequired,
-  initialNote: PropTypes.shape({
-    id: PropTypes.string,
-    title: PropTypes.string,
-    content: PropTypes.string,
-    tags: PropTypes.arrayOf(PropTypes.string),
-  }),
-};
-
-NoteModal.defaultProps = {
-  initialNote: null,
-};
-
 export default NoteModal;
